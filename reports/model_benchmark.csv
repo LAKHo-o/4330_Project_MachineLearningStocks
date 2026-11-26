@@ -1,0 +1,6 @@
+Model,Test_AUC,Test_Acc,Test_Recall,Test_F1
+Random Forest,0.6773,0.7191,0.2038,0.2907
+Logistic Regression,0.641,0.7229,0.1793,0.2677
+Gradient Boosting,0.6387,0.7291,0.1087,0.1848
+SVM (RBF),0.5291,0.7229,0.0788,0.1384
+MLP (128-64-32),0.475,0.6738,0.1277,0.1811
