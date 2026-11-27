@@ -13,7 +13,7 @@ This project audits, diagnoses, and enhances the open-source equity prediction p
 To transform the baseline into a rigorous, leakage-free quantitative research pipeline, we introduce four core enhancements:
 1. **Two-Tier Leakage-Free Validation:** Replaces random splitting with a strict chronological holdout (`70% / 15% / 15%`) incorporating a **20-day isolation buffer** (`GAP_DAYS = 20`) and a **2009–2013 expanding-window walk-forward framework** with a **2-year purge gap** (`GAP_YEARS = 2`).
 2. **Noise-Filtered Target & Feature Engineering:** Raises the annual outperformance threshold from 10% to **15%** based on empirical threshold sensitivity analysis, and augments the 43 static fundamental ratios with per-ticker 6-period rolling averages (**MA6**), expanding the feature space to **86 dimensions** with training-only median imputation.
-3. **Model Benchmarking & OOB Calibration:** Benchmarks Random Forest against Logistic Regression, Gradient Boosting, SVM, and MLP under identical chronological splits, and calibrates decision thresholds via Out-of-Bag (**OOB**) probability estimates (`tau = 0.50`) without touching holdout test data.
+3. **Model Benchmarking, Deep Learning Ablation & OOB Calibration:** Benchmarks Random Forest against Logistic Regression, Gradient Boosting, SVM, and MLP under identical chronological splits, alongside a standalone PyTorch deep learning ablation (`Tab-MLP`, `Tab-ResNet`, `1D/2D-CNN`, `GRU`, and `LSTM` under ticker-overlap vs. strictly unseen-ticker splits). Decision thresholds are calibrated via Out-of-Bag (**OOB**) probability estimates (`tau = 0.50`) without touching holdout test data.
 4. **Dual-Layer Backtesting & Risk Discipline:** Decouples signal horizon sensitivity (`5 / 20 / 60` trading days) from institutional portfolio simulation (`$100,000` capital, 20-day compounding cycle, Top-3 equal weighting, 5 bps one-way transaction cost, 3% cash yield, and an S&P 500 **Golden Cross** macro trend filter).
 
 ---
@@ -32,6 +32,8 @@ All scripts resolve data files (`keystats.csv`, `stock_prices.csv`, `sp500_index
 | **`5_predict_latest.py`** | Retrains the `MA6 + OOB` Random Forest on extended Yahoo Finance data (`keystats_extended.csv`) to generate ranked 2026 cross-sectional predictions. | `latest_predictions.csv` |
 | **`6_plot_architecture.py`** | Generates the six-stage automated ML system architecture diagram. | `chart6_system_architecture.png` |
 | **`7_model_and_threshold_benchmark.py`** | Reproduces (A) outperformance threshold sensitivity (`>0%` to `>15%`) and (B) cross-architecture benchmarking (`RF`, `LR`, `GB`, `SVM`, `MLP`) under the 20-day chronological split. | `threshold_sensitivity.csv`, `model_benchmark.csv`, `chart7_benchmark_and_threshold.png` |
+| **`8_deep_learning_ablation.py`** | Standalone PyTorch deep learning ablation (GPU/CPU) comparing Reference Random Forest against 7 neural variants (`Tab-MLP`, `Tab-ResNet`, `1D/2D-CNN`, `GRU`, and `LSTM` under ticker-overlap vs. unseen-ticker splits) on both ROC-AUC and 20-day Top-3 portfolio returns. | `dl_ablation_results.csv`, `chart8_dl_ablation.png` |
+| **`plot_holding_horizon.py`** | Generates the grouped bar chart comparing Baseline RF vs. Improved RF (`MA6 + OOB`) across `5-day`, `20-day`, and `60-day` holding horizons. | `chart_holding_horizon.png` |
 
 ---
 
@@ -39,8 +41,8 @@ All scripts resolve data files (`keystats.csv`, `stock_prices.csv`, `sp500_index
 
 ### 3.1 Threshold Sensitivity & Cross-Architecture Benchmarking (`7_model_and_threshold_benchmark.py`)
 Under strict chronological splitting (`Train: 6,077 | Val: 1,206 | Test: 1,303`, `GAP_DAYS = 20`), raising the outperformance threshold monotonically improves signal discrimination:
-* **Threshold Sensitivity (RF, 43 features):** Test AUC rises from `0.5084` (`>0%`) $\rightarrow$ `0.5218` (`>5%`) $\rightarrow$ `0.5944` (`>10%`) $\rightarrow$ **`0.6400`** (`>15%`).
-* **Cross-Architecture Benchmark (`>15%` target, Train+Val fit):**
+- **Threshold Sensitivity (RF, 43 features):** Test AUC rises from `0.5084` (`>0%`) $\rightarrow$ `0.5218` (`>5%`) $\rightarrow$ `0.5944` (`>10%`) $\rightarrow$ **`0.6400`** (`>15%`).
+- **Cross-Architecture Benchmark (`>15%` target, Train+Val fit):**
 
 | Model Architecture | Test ROC-AUC | Test Accuracy | Test Recall | Test F1 |
 | :--- | :---: | :---: | :---: | :---: |
@@ -50,9 +52,25 @@ Under strict chronological splitting (`Train: 6,077 | Val: 1,206 | Test: 1,303`,
 | SVM (RBF) | 0.5291 | 0.7229 | 0.0788 | 0.1384 |
 | MLP (128-64-32) | 0.4750 | 0.6738 | 0.1277 | 0.1811 |
 
-### 3.2 Feature Augmentation & Portfolio Simulation (`final_model.py` & `2_visualize_metrics.py`)
-* **Signal Enhancement (`final_model.py`):** Adding per-ticker `MA6` smoothing (`86` features) with OOB F1 calibration (`tau = 0.50`) elevates Test AUC to **`0.6789`** and Test F1 to **`0.3014`**.
-* **Institutional Portfolio Backtest (`$100,000`, 20-day compounding cycle, Top-3, 5 bps one-way cost):**
+### 3.2 Standalone Deep Learning Ablation (`8_deep_learning_ablation.py`)
+Evaluated under the identical chronological split (`70/15/15`, `GAP_DAYS = 20`, target `>15%`) and 20-day Top-3 portfolio backtest engine:
+
+| Model Architecture | Category | Test ROC-AUC | F1-Score | 20d Return (%) | Sharpe | Max DD (%) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **Random Forest (Ref)** | Tree | **0.6566** | **0.4729** | **+74.54%** | **1.80** | **12.20%** |
+| Tab-MLP (128-64-32) | DL-Tabular | 0.5973 | 0.4382 | +56.78% | 1.18 | 25.64% |
+| Tab-ResNet | DL-Tabular | 0.5810 | 0.4246 | +46.54% | 1.27 | 12.27% |
+| 1D-CNN | DL-Tabular | 0.5800 | 0.4457 | +46.48% | 1.13 | 22.98% |
+| 2D-CNN (7x7) | DL-Tabular | 0.6410 | 0.4609 | +10.98% | 0.55 | 14.43% |
+| LSTM (Ticker-Overlap) | DL-Leaky | 0.5942 | 0.4558 | +70.31% | 1.44 | 25.51% |
+| LSTM (Unseen Tickers) | DL-Sequence | 0.5220 | 0.3682 | +7.33% | 0.35 | 20.02% |
+| GRU (Unseen Tickers) | DL-Sequence | 0.5463 | 0.3978 | +3.45% | 0.24 | 19.76% |
+
+- **Key Findings:** Global ranking accuracy does not guarantee top-decile alpha (`2D-CNN` reached `0.6410` AUC but returned only `+10.98%` in Top-3 execution), and sequence models suffered from severe ticker memorization—with `LSTM` collapsing from `+70.31%` under ticker overlap to `0.5220` AUC (`+7.33%`) on strictly unseen tickers.
+
+### 3.3 Feature Augmentation & Portfolio Simulation (`final_model.py` & `2_visualize_metrics.py`)
+- **Signal Enhancement (`final_model.py`):** Adding per-ticker `MA6` smoothing (`86` features) with OOB F1 calibration (`tau = 0.50`) elevates Test AUC to **`0.6789`** and Test F1 to **`0.3014`**.
+- **Institutional Portfolio Backtest (`$100,000`, 20-day compounding cycle, Top-3, 5 bps one-way cost):**
 
 | Strategy / Benchmark | Total Return (%) | CAGR (%) | Sharpe Ratio | Max Drawdown (%) |
 | :--- | :---: | :---: | :---: | :---: |
@@ -61,20 +79,28 @@ Under strict chronological splitting (`Train: 6,077 | Val: 1,206 | Test: 1,303`,
 | **Improved RF + GC Filter** | 45.5 | 37.6 | 2.05 | **7.4** |
 | **S&P 500 Market Benchmark** | 21.6 | 18.1 | 1.86 | 7.4 |
 
-### 3.3 Live 2026 Out-of-Sample Deployment (`5_predict_latest.py`)
+### 3.4 Live 2026 Out-of-Sample Deployment (`5_predict_latest.py`)
 Generated on **September 30, 2026** (Top-3 highest-confidence picks: `KO` 0.82, `PBI` 0.81, `DVA` 0.75) and tracked through **October 30, 2026**:
-* **Top-3 Core Portfolio:** **`+5.47%`**
-* **All-10 Equal-Weight Universe:** **`+2.89%`**
-* **S&P 500 (`SPY`) Benchmark:** `-0.91%`
+- **Top-3 Core Portfolio:** **`+5.47%`**
+- **All-10 Equal-Weight Universe:** **`+2.89%`**
+- **S&P 500 (`SPY`) Benchmark:** `-0.91%`
 
 ---
 
 ## 4. Quick Start
 
 ### Prerequisites
-Install the required Python packages (Python 3.9+ recommended):
+Install the core Python packages (Python 3.9+ recommended):
 ```bash
-pip install numpy pandas scikit-learn matplotlib
+python -m pip install numpy pandas scikit-learn matplotlib
+```
+
+To run the standalone PyTorch Deep Learning Ablation (`src/8_deep_learning_ablation.py`), also install PyTorch (automatically detects CUDA GPU or falls back to CPU):
+```bash
+# Example for NVIDIA CUDA 12.8:
+python -m pip install --no-cache-dir torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
+# Or CPU-only:
+# python -m pip install torch
 ```
 
 ### Running the Pipeline
@@ -84,11 +110,13 @@ Ensure the dataset files (`keystats.csv`, `stock_prices.csv`, `sp500_index.csv`,
 # 1. Diagnose data leakage
 python src/3_proof_of_leakage.py
 
-# 2. Run threshold sensitivity and cross-architecture model benchmark
+# 2. Run threshold sensitivity, classical ML benchmark, and PyTorch DL ablation
 python src/7_model_and_threshold_benchmark.py
+python src/8_deep_learning_ablation.py
 
-# 3. Train final MA6 + OOB Random Forest & run multi-horizon sensitivity backtest
+# 3. Train final MA6 + OOB Random Forest & plot holding-horizon sensitivity
 python src/final_model.py
+python src/plot_holding_horizon.py
 
 # 4. Run institutional portfolio backtest & multi-year walk-forward validation
 python src/2_visualize_metrics.py
@@ -118,5 +146,5 @@ python src/5_predict_latest.py
 
 ## 6. Acknowledgements & Disclaimer
 
-* **Baseline Attribution:** Adapted and extended from Robert Martin's open-source repository [MachineLearningStocks](https://github.com/robertmartin8/MachineLearningStocks) under the MIT License.
-* **Disclaimer:** This software and its associated empirical results are developed strictly for academic research and educational purposes under COMP 4330SEF. Nothing in this repository constitutes financial or investment advice.
+- **Baseline Attribution:** Adapted and extended from Robert Martin's open-source repository [MachineLearningStocks](https://github.com/robertmartin8/MachineLearningStocks) under the MIT License.
+- **Disclaimer:** This software and its associated empirical results are developed strictly for academic research and educational purposes under COMP 4330SEF. Nothing in this repository constitutes financial or investment advice.
