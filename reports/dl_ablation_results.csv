@@ -1,0 +1,9 @@
+Model,Category,Test_AUC,F1_Score,Precision,Recall,Return_20d_%,Sharpe_20d,MaxDD_%
+Random Forest (Ref),Tree,0.6566,0.4729,0.3205,0.9022,74.54,1.8,12.2
+Tab-MLP (128-64-32),DL-Tabular,0.5973,0.4382,0.2932,0.8668,56.78,1.18,25.64
+Tab-ResNet,DL-Tabular,0.581,0.4246,0.3161,0.6467,46.54,1.27,12.27
+1D-CNN,DL-Tabular,0.58,0.4457,0.2903,0.9592,46.48,1.13,22.98
+2D-CNN (7x7),DL-Tabular,0.641,0.4609,0.3916,0.5598,10.98,0.55,14.43
+LSTM (Ticker-Overlap),DL-Leaky,0.5942,0.4558,0.3128,0.8397,70.31,1.44,25.51
+LSTM (Unseen Tickers),DL-Sequence,0.522,0.3682,0.2931,0.4951,7.33,0.35,20.02
+GRU (Unseen Tickers),DL-Sequence,0.5463,0.3978,0.2765,0.7087,3.45,0.24,19.76
